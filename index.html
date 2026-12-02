@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#102b25">
+<title>AR Salat 3D — Belajar Praktik Salat</title>
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/AR-js-org/AR.js@3.4.7/three.js/build/ar.js"></script>
+<style>
+:root{--green:#153b31;--gold:#e5bd69;--cream:#f7f4ec;--ink:#20302b}
+*{box-sizing:border-box} body{margin:0;background:#0d1714;color:var(--cream);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{position:relative;z-index:5;padding:16px 18px 12px;background:linear-gradient(135deg,#153b31,#0e211c);border-bottom:1px solid #ffffff20}
+.brand{font-size:12px;letter-spacing:2px;color:var(--gold);font-weight:800}.headrow{display:flex;align-items:center;justify-content:space-between;gap:10px}h1{font-size:22px;margin:4px 0 2px}.sub{font-size:12px;color:#d3ddd7}
+#ar-container{position:relative;height:46vh;min-height:290px;background:#000;overflow:hidden}
+a-scene{position:absolute!important;inset:0;width:100%;height:100%;z-index:1}
+.ar-hint{position:absolute;z-index:2;left:12px;right:12px;bottom:12px;text-align:center;background:#102b25d9;border:1px solid #ffffff30;padding:10px;border-radius:12px;font-size:12px;pointer-events:none}
+main{padding:14px;max-width:760px;margin:auto}
+.status{display:flex;gap:8px;align-items:center;font-size:12px;color:#d9e4de;margin:0 0 12px}
+.dot{width:8px;height:8px;border-radius:50%;background:#e5bd69;box-shadow:0 0 10px #e5bd69}
+.panel{background:var(--cream);color:var(--ink);border-radius:18px;padding:15px;box-shadow:0 8px 30px #0003}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.step{font-size:11px;font-weight:800;letter-spacing:1px;color:#557167;text-transform:uppercase}
+h2{font-size:21px;margin:4px 0 12px;color:#173c31}
+.controls{display:flex;gap:7px;flex-wrap:wrap}
+button{border:0;border-radius:11px;padding:10px 13px;font-weight:700;font-size:13px;background:#e9e3d5;color:#173c31}
+button.active,button.primary{background:#173c31;color:white}
+button.gold{background:#e5bd69;color:#173c31}
+button:active{transform:scale(.98)}
+.arabic{font-family:"Noto Naskh Arabic","Amiri",serif;font-size:25px;line-height:1.9;text-align:right;direction:rtl;margin:10px 0;color:#173c31}
+.translation{font-size:14px;line-height:1.55;color:#40534b}
+.note{font-size:12px;color:#6d7d75;line-height:1.5;margin-top:10px}
+.sectiontitle{font-size:12px;font-weight:800;color:#527066;letter-spacing:1px;margin-top:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.grid button{text-align:left;min-height:48px}
+.footer{font-size:11px;color:#b9c8c0;line-height:1.5;text-align:center;padding:18px}
+.hidden{display:none}
+@media(min-width:700px){#ar-container{height:55vh}main{padding:20px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="headrow"><div><div class="brand">MEDIA PEMBELAJARAN FIKIH</div><h1>AR Salat 3D</h1><div class="sub">Belajar gerakan, bacaan, arti, dan audio salat</div></div><div style="font-size:28px">🕌</div></div>
+</header>
+<div id="ar-container">
+ <a-scene embedded vr-mode-ui="enabled:false" renderer="logarithmicDepthBuffer:true; antialias:true" arjs="sourceType:webcam; trackingMethod:best; debugUIEnabled:false; sourceWidth:640; sourceHeight:480;">
+   <a-marker preset="hiro" id="hiroMarker">
+     <a-entity id="avatar" position="0 0 0" scale="0.85 0.85 0.85"></a-entity>
+   </a-marker>
+   <a-entity camera></a-entity>
+ </a-scene>
+ <div class="ar-hint" id="arHint">Izinkan akses kamera, lalu arahkan kamera ke marker HIRO yang dicetak.</div>
+</div>
+<main>
+ <div class="status"><span class="dot"></span><span id="cameraStatus">Menyiapkan kamera AR…</span></div>
+ <section class="panel">
+  <div class="topline"><div class="step" id="stepLabel">Gerakan 1 dari 10</div><div class="controls"><button id="prevBtn">‹</button><button id="nextBtn">›</button></div></div>
+  <h2 id="moveTitle">Berdiri / Qiyam</h2>
+  <div class="controls" style="margin-bottom:12px">
+   <button class="primary" id="poseBtn">Tampilkan gerakan</button>
+   <button class="gold" id="audioBtn">▶ Putar audio</button>
+  </div>
+  <div class="sectiontitle">BACAAN</div>
+  <div class="arabic" id="arabicText"></div>
+  <div class="translation" id="translationText"></div>
+  <div class="sectiontitle">PANDUAN GERAKAN</div>
+  <div class="translation" id="guideText"></div>
+  <div class="note" id="noteText"></div>
+ </section>
+ <div class="sectiontitle" style="color:#e5bd69;margin:18px 2px 8px">PILIH GERAKAN</div>
+ <div class="grid" id="moveGrid"></div>
+ <div class="footer">Arahkan kamera ke marker HIRO. Gunakan di tempat terang dan pastikan marker terlihat utuh. Audio menggunakan suara Arab yang tersedia di perangkat/browser; kualitas suara dapat berbeda antar-HP.</div>
+</main>
+<script>
+const moves = [
+ {title:"Berdiri (Qiyam)",arabic:"أُصَلِّي فَرْضَ ...",translation:"Saya berniat melaksanakan salat fardu ... (niat ditetapkan di dalam hati).",guide:"Berdiri tegak menghadap kiblat, pandangan ke tempat sujud, dan bersiap memulai salat.",pose:"stand",note:"Lafal niat berbeda sesuai salat yang dikerjakan. Niat pada dasarnya berada di dalam hati."},
+ {title:"Takbiratul Ihram",arabic:"اللّٰهُ أَكْبَرُ",translation:"Allah Mahabesar.",guide:"Angkat kedua tangan sejajar bahu atau telinga, kemudian bertakbir. Setelah itu letakkan tangan dalam posisi bersedekap.",pose:"takbir",note:"Perincian posisi tangan dapat mengikuti tuntunan fikih/organisasi yang digunakan."},
+ {title:"Doa Iftitah",arabic:"اللّٰهُ أَكْبَرُ كَبِيْرًا، وَالْحَمْدُ لِلّٰهِ كَثِيْرًا، وَسُبْحَانَ اللّٰهِ بُكْرَةً وَأَصِيْلًا",translation:"Allah Mahabesar dengan sebesar-besarnya. Segala puji bagi Allah sebanyak-banyaknya. Mahasuci Allah pada waktu pagi dan petang.",guide:"Dibaca setelah takbiratul ihram dan sebelum membaca Al-Fatihah. Doa iftitah memiliki beberapa riwayat/lafal yang sahih.",pose:"stand",note:"Ini salah satu contoh lafal doa iftitah; guru dapat menyesuaikan dengan bacaan yang diajarkan."},
+ {title:"Membaca Al-Fatihah",arabic:"بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ ۝ الْحَمْدُ لِلّٰهِ رَبِّ الْعٰلَمِيْنَ ۝ الرَّحْمٰنِ الرَّحِيْمِ ۝ مٰلِكِ يَوْمِ الدِّيْنِ ۝ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِيْنُ ۝ اِهْدِنَا الصِّرَاطَ الْمُسْتَقِيْمَ ۝ صِرَاطَ الَّذِيْنَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوْبِ عَلَيْهِمْ وَلَا الضَّالِّيْنَ",translation:"Dengan nama Allah Yang Maha Pengasih, Maha Penyayang. Segala puji bagi Allah, Tuhan seluruh alam, Yang Maha Pengasih, Maha Penyayang, Pemilik hari pembalasan. Hanya kepada-Mu kami menyembah dan hanya kepada-Mu kami memohon pertolongan. Tunjukilah kami jalan yang lurus, yaitu jalan orang-orang yang telah Engkau beri nikmat; bukan jalan mereka yang dimurkai dan bukan pula jalan mereka yang sesat.",guide:"Baca Al-Fatihah dengan tartil ketika berdiri pada setiap rakaat, sesuai ketentuan salat.",pose:"stand",note:"Audio text-to-speech mungkin tidak melafalkan ayat Al-Qur'an dengan tajwid yang benar. Gunakan rekaman qari yang telah diperiksa untuk pembelajaran."},
+ {title:"Rukuk",arabic:"سُبْحَانَ رَبِّيَ الْعَظِيْمِ",translation:"Mahasuci Tuhanku Yang Mahaagung.",guide:"Bungkukkan badan hingga punggung rata, kedua tangan memegang lutut, siku tidak menekuk berlebihan, dan kepala sejajar punggung.",pose:"ruku",note:"Bacaan tasbih rukuk dapat dibaca lebih dari sekali."},
+ {title:"I'tidal",arabic:"سَمِعَ اللّٰهُ لِمَنْ حَمِدَهُ ۝ رَبَّنَا وَلَكَ الْحَمْدُ",translation:"Allah mendengar orang yang memuji-Nya. Wahai Tuhan kami, bagi-Mu segala puji.",guide:"Bangkit dari rukuk hingga berdiri tegak kembali. Tangan kembali pada posisi yang diajarkan.",pose:"standing",note:"Pastikan tubuh berdiri tegak sejenak sebelum turun untuk sujud."},
+ {title:"Sujud",arabic:"سُبْحَانَ رَبِّيَ الْأَعْلَى",translation:"Mahasuci Tuhanku Yang Mahatinggi.",guide:"Turun sujud dengan tujuh anggota: dahi bersama hidung, kedua telapak tangan, kedua lutut, dan ujung kedua kaki.",pose:"sujud",note:"Pastikan posisi sujud stabil dan tidak tergesa-gesa."},
+ {title:"Duduk di antara dua sujud",arabic:"رَبِّ اغْفِرْ لِيْ وَارْحَمْنِيْ وَاجْبُرْنِيْ وَاهْدِنِيْ وَارْزُقْنِيْ",translation:"Ya Tuhanku, ampunilah aku, rahmatilah aku, cukupilah kekuranganku, berilah aku petunjuk, dan berilah aku rezeki.",guide:"Bangkit dari sujud dan duduk dengan tenang. Kedua tangan diletakkan di atas paha atau lutut.",pose:"sit",note:"Terdapat beberapa variasi doa yang diriwayatkan untuk duduk di antara dua sujud."},
+ {title:"Tasyahud Akhir",arabic:"التَّحِيَّاتُ لِلّٰهِ وَالصَّلَوَاتُ وَالطَّيِّبَاتُ، السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللّٰهِ وَبَرَكَاتُهُ، السَّلَامُ عَلَيْنَا وَعَلَى عِبَادِ اللّٰهِ الصَّالِحِيْنَ، أَشْهَدُ أَنْ لَا إِلٰهَ إِلَّا اللّٰهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا رَسُوْلُ اللّٰهِ",translation:"Segala penghormatan, doa, dan kebaikan adalah milik Allah. Semoga keselamatan, rahmat Allah, dan berkah-Nya tercurah kepadamu wahai Nabi. Semoga keselamatan tercurah kepada kami dan hamba-hamba Allah yang saleh. Aku bersaksi bahwa tiada Tuhan selain Allah dan Muhammad adalah utusan Allah.",guide:"Duduk pada rakaat terakhir, membaca tasyahud dan selawat sesuai tuntunan yang dipelajari.",pose:"sit",note:"Teks ini merupakan bagian tasyahud; selawat Ibrahimiyah dibaca setelahnya."},
+ {title:"Salam",arabic:"السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللّٰهِ",translation:"Semoga keselamatan dan rahmat Allah tercurah kepada kalian.",guide:"Menoleh ke kanan mengucapkan salam, kemudian menoleh ke kiri dengan bacaan yang sama.",pose:"salam",note:"Salat diakhiri dengan salam."}
+];
+let current=0;
+const $=id=>document.getElementById(id);
+function render(){
+ const m=moves[current]; $("stepLabel").textContent=`Materi ${current+1} dari ${moves.length}`;
+ $("moveTitle").textContent=m.title;$("arabicText").textContent=m.arabic;
+ $("translationText").textContent=m.translation;$("guideText").textContent=m.guide;$("noteText").textContent=m.note;
+ [...$("moveGrid").children].forEach((b,i)=>b.classList.toggle("active",i===current));
+ setPose(m.pose);
+}
+function selectMove(i){current=(i+moves.length)%moves.length;render()}
+$("prevBtn").onclick=()=>selectMove(current-1);$("nextBtn").onclick=()=>selectMove(current+1);
+$("poseBtn").onclick=()=>{setPose(moves[current].pose);$("arHint").textContent="Gerakan dipilih: "+moves[current].title+". Pastikan marker terlihat di kamera."};
+$("audioBtn").onclick=()=>{
+ if(!("speechSynthesis" in window)){alert("Browser ini belum mendukung pembacaan suara.");return}
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(moves[current].arabic);
+ u.lang="ar-SA";u.rate=.78;u.pitch=1;
+ speechSynthesis.speak(u);
+};
+moves.forEach((m,i)=>{const b=document.createElement("button");b.textContent=(i+1)+". "+m.title;b.onclick=()=>selectMove(i);$("moveGrid").appendChild(b)});
+
+// Build a stylized, original low-poly human figure from A-Frame primitives.
+function entity(parent,tag,attrs={}){const e=document.createElement(tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));parent.appendChild(e);return e}
+function sphere(parent,pos,scale,color){return entity(parent,"a-sphere",{position:pos,scale,color, material:"roughness:0.9"})}
+function box(parent,pos,scale,color,rot="0 0 0"){return entity(parent,"a-box",{position:pos,scale,color,rotation:rot,material:"roughness:0.95"})}
+function cyl(parent,pos,r1,r2,h,color,rot="0 0 0"){return entity(parent,"a-cylinder",{position:pos,"radius":r1,"radius-bottom":r1,"radius-top":r2,height:h,color,rotation:rot,material:"roughness:0.95"})}
+const avatar=$("avatar");
+const body=entity(avatar,"a-entity",{id:"bodyRoot"});
+// floor shadow / prayer mat
+box(body,"0 0.015 0","1.35 0.025 1.05","#1b6b55");
+box(body,"0 0.03 0","1.2 0.012 0.9","#d8b86c");
+// torso and robe
+const torso=entity(body,"a-entity",{id:"torso",position:"0 0.95 0"});
+cyl(torso,"0 0 0",.27,.32,.78,"#f4f0e5");
+sphere(torso,"0 0.40 0","0.20 0.20 0.20","#f4f0e5");
+const head=entity(torso,"a-entity",{position:"0 0.57 0"});
+sphere(head,"0 0 0","0.19 0.22 0.18","#9b6748");
+cyl(head,"0 0.17 0",.19,.19,.08,"#ffffff");
+sphere(head,"0 0.20 0","0.19 0.06 0.18","#ffffff");
+// neck
+cyl(torso,"0 0.42 0",.07,.07,.14,"#9b6748");
+// legs groups
+const legs=entity(body,"a-entity",{id:"legs",position:"0 0.55 0"});
+const leftLeg=entity(legs,"a-entity",{id:"leftLeg",position:"-0.13 0 0"});
+const rightLeg=entity(legs,"a-entity",{id:"rightLeg",position:"0.13 0 0"});
+cyl(leftLeg,"0 -0.25 0",.095,.11,.5,"#f4f0e5");cyl(rightLeg,"0 -0.25 0",.095,.11,.5,"#f4f0e5");
+box(leftLeg,"0 -0.52 0.09","0.17 0.08 0.30","#493d35");box(rightLeg,"0 -0.52 0.09","0.17 0.08 0.30","#493d35");
+// arm pivot groups
+const leftArm=entity(torso,"a-entity",{id:"leftArm",position:"-0.29 0.27 0"});
+const rightArm=entity(torso,"a-entity",{id:"rightArm",position:"0.29 0.27 0"});
+cyl(leftArm,"0 -0.19 0",.075,.09,.39,"#f4f0e5","0 0 12");
+cyl(rightArm,"0 -0.19 0",.075,.09,.39,"#f4f0e5","0 0 -12");
+sphere(leftArm,"0 -0.40 0","0.085 0.08 0.08","#9b6748");
+sphere(rightArm,"0 -0.40 0","0.085 0.08 0.08","#9b6748");
+function setPose(p){
+ // Reset baseline
+ torso.setAttribute("rotation","0 0 0");torso.setAttribute("position","0 0.95 0");
+ legs.setAttribute("position","0 0.55 0");legs.setAttribute("rotation","0 0 0");
+ leftLeg.setAttribute("rotation","0 0 0");rightLeg.setAttribute("rotation","0 0 0");
+ leftArm.setAttribute("rotation","0 0 0");rightArm.setAttribute("rotation","0 0 0");
+ head.setAttribute("rotation","0 0 0");
+ if(p==="takbir"){leftArm.setAttribute("rotation","0 0 145");rightArm.setAttribute("rotation","0 0 -145")}
+ if(p==="ruku"){torso.setAttribute("rotation","-78 0 0");leftArm.setAttribute("rotation","-70 0 0");rightArm.setAttribute("rotation","-70 0 0")}
+ if(p==="sujud"){torso.setAttribute("rotation","-80 0 0");torso.setAttribute("position","0 0.62 0");legs.setAttribute("rotation","75 0 0");leftArm.setAttribute("rotation","-45 0 0");rightArm.setAttribute("rotation","-45 0 0")}
+ if(p==="sit"){legs.setAttribute("rotation","65 0 0");torso.setAttribute("position","0 0.62 0");leftArm.setAttribute("rotation","0 0 8");rightArm.setAttribute("rotation","0 0 -8")}
+ if(p==="salam"){head.setAttribute("rotation","0 35 0")}
+ if(p==="standing"){leftArm.setAttribute("rotation","0 0 15");rightArm.setAttribute("rotation","0 0 -15")}
+}
+const marker=$("hiroMarker");
+marker.addEventListener("markerFound",()=>{$("cameraStatus").textContent="Marker terdeteksi — model 3D ditampilkan";$("arHint").textContent="Marker terdeteksi. Pilih gerakan pada panel di bawah."});
+marker.addEventListener("markerLost",()=>{$("cameraStatus").textContent="Marker belum terlihat — arahkan kamera ke marker HIRO";$("arHint").textContent="Arahkan kamera ke marker HIRO yang dicetak."});
+window.addEventListener("load",()=>{render();$("cameraStatus").textContent="Menunggu izin kamera…"});
+</script>
+</body>
+</html>
